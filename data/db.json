@@ -1,0 +1,283 @@
+{
+  "settings": {
+    "teamName": "FC Pelada United",
+    "defaultPollOpensDaysBefore": 5
+  },
+  "players": [
+    {
+      "id": "p-davi",
+      "name": "Davi",
+      "number": 10,
+      "position": "MID",
+      "isAdmin": true
+    },
+    {
+      "id": "p-cleber",
+      "name": "Cleber",
+      "number": 9,
+      "position": "FWD"
+    },
+    {
+      "id": "p-joao",
+      "name": "João",
+      "number": 7,
+      "position": "FWD"
+    },
+    {
+      "id": "p-pedro",
+      "name": "Pedro",
+      "number": 4,
+      "position": "DEF"
+    },
+    {
+      "id": "p-lucas",
+      "name": "Lucas",
+      "number": 1,
+      "position": "GK"
+    },
+    {
+      "id": "p-rafael",
+      "name": "Rafael",
+      "number": 8,
+      "position": "MID"
+    },
+    {
+      "id": "p-matheus",
+      "name": "Matheus",
+      "number": 5,
+      "position": "DEF"
+    }
+  ],
+  "games": [
+    {
+      "id": "g-past-1",
+      "opponent": "Real Bairro FC",
+      "date": "2026-11-29",
+      "time": "20:00",
+      "location": "Arena Central - Pitch 2",
+      "isHome": true,
+      "competition": "Thursday League",
+      "status": "completed",
+      "pollOpensDaysBefore": 5,
+      "pollOverride": "auto",
+      "pollVotes": {
+        "p-davi": {
+          "playerId": "p-davi",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-cleber": {
+          "playerId": "p-cleber",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-joao": {
+          "playerId": "p-joao",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-pedro": {
+          "playerId": "p-pedro",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-lucas": {
+          "playerId": "p-lucas",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-rafael": {
+          "playerId": "p-rafael",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-matheus": {
+          "playerId": "p-matheus",
+          "status": "no",
+          "note": "Working late",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        }
+      },
+      "result": {
+        "teamScore": 4,
+        "opponentScore": 2,
+        "mvpId": "p-davi",
+        "notes": "Strong second-half comeback with great pressing up front."
+      },
+      "goals": [
+        {
+          "id": "goal-1",
+          "scorerId": "p-cleber",
+          "assistId": "p-davi",
+          "minute": 14
+        },
+        {
+          "id": "goal-2",
+          "scorerId": "p-davi",
+          "assistId": "p-joao",
+          "minute": 38
+        },
+        {
+          "id": "goal-3",
+          "scorerId": "p-joao",
+          "assistId": "p-davi",
+          "minute": 62
+        },
+        {
+          "id": "goal-4",
+          "scorerId": "p-cleber",
+          "assistId": "p-pedro",
+          "minute": 79,
+          "isPenalty": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "card-1",
+          "playerId": "p-pedro",
+          "type": "yellow",
+          "minute": 55
+        }
+      ]
+    },
+    {
+      "id": "g-past-2",
+      "opponent": "Atlético Vila",
+      "date": "2026-12-06",
+      "time": "19:30",
+      "location": "Campo da Vila",
+      "isHome": false,
+      "competition": "Thursday League",
+      "status": "completed",
+      "pollOpensDaysBefore": 5,
+      "pollOverride": "auto",
+      "pollVotes": {
+        "p-davi": {
+          "playerId": "p-davi",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-cleber": {
+          "playerId": "p-cleber",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-joao": {
+          "playerId": "p-joao",
+          "status": "no",
+          "note": "Knee recovery",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-pedro": {
+          "playerId": "p-pedro",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-lucas": {
+          "playerId": "p-lucas",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-rafael": {
+          "playerId": "p-rafael",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-matheus": {
+          "playerId": "p-matheus",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        }
+      },
+      "result": {
+        "teamScore": 2,
+        "opponentScore": 2,
+        "mvpId": "p-lucas",
+        "notes": "Tough away match, Lucas made three huge saves in the final 10 minutes."
+      },
+      "goals": [
+        {
+          "id": "goal-5",
+          "scorerId": "p-davi",
+          "assistId": "p-cleber",
+          "minute": 22
+        },
+        {
+          "id": "goal-6",
+          "scorerId": "p-pedro",
+          "assistId": "p-rafael",
+          "minute": 71
+        }
+      ],
+      "cards": []
+    },
+    {
+      "id": "g-next-1",
+      "opponent": "Sporting Amigos",
+      "date": "2026-12-13",
+      "time": "20:00",
+      "location": "Arena Central - Pitch 1",
+      "isHome": true,
+      "competition": "Thursday League",
+      "status": "scheduled",
+      "pollOpensDaysBefore": 5,
+      "pollOverride": "auto",
+      "pollVotes": {
+        "p-davi": {
+          "playerId": "p-davi",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:05:04.353Z"
+        },
+        "p-cleber": {
+          "playerId": "p-cleber",
+          "status": "yes",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-joao": {
+          "playerId": "p-joao",
+          "status": "no",
+          "note": "Family dinner",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        },
+        "p-lucas": {
+          "playerId": "p-lucas",
+          "status": "maybe",
+          "note": "Confirming by tomorrow",
+          "updatedAt": "2026-12-11T19:01:01.789Z"
+        }
+      },
+      "goals": [],
+      "cards": []
+    },
+    {
+      "id": "g-future-1",
+      "opponent": "Inter Zona Sul",
+      "date": "2026-12-20",
+      "time": "20:30",
+      "location": "Parque Esportivo - Field B",
+      "isHome": false,
+      "competition": "Thursday League",
+      "status": "scheduled",
+      "pollOpensDaysBefore": 5,
+      "pollOverride": "auto",
+      "pollVotes": {},
+      "goals": [],
+      "cards": []
+    },
+    {
+      "id": "g-future-2",
+      "opponent": "Juventus do Parque",
+      "date": "2026-12-27",
+      "time": "19:00",
+      "location": "Arena Central - Pitch 2",
+      "isHome": true,
+      "competition": "Friendly Cup",
+      "status": "scheduled",
+      "pollOpensDaysBefore": 5,
+      "pollOverride": "auto",
+      "pollVotes": {},
+      "goals": [],
+      "cards": []
+    }
+  ]
+}
