@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { players } from "@/db/schema";
 import { getSessionPlayer } from "@/lib/auth";
-import type { PlayerPosition } from "@/lib/types";
+import type { MemberType, PlayerPosition } from "@/lib/types";
 
 const VALID_POSITIONS: PlayerPosition[] = ["GK", "DEF", "MID", "FWD"];
 
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   }
   if (!sessionPlayer.isAdmin) {
     return NextResponse.json(
-      { error: "Admin permission required." },
+      { error: "Permissão de administrador necessária." },
       { status: 403 }
     );
   }
@@ -22,14 +22,20 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const name = String(body.name || "").trim();
+    const fullName = typeof body.fullName === "string" ? body.fullName.trim() : null;
     const number = Number(body.number);
+    const age = body.age !== undefined && body.age !== "" ? Number(body.age) : null;
     const position = VALID_POSITIONS.includes(body.position)
       ? (body.position as PlayerPosition)
       : "MID";
+    const memberType: MemberType =
+      body.memberType === "staff" ? "staff" : "player";
+    const cpf = typeof body.cpf === "string" && body.cpf.trim() ? body.cpf.trim() : null;
+    const rg = typeof body.rg === "string" && body.rg.trim() ? body.rg.trim() : null;
 
     if (!name) {
       return NextResponse.json(
-        { error: "Player name is required." },
+        { error: "Nome do membro é obrigatório." },
         { status: 400 }
       );
     }
@@ -42,27 +48,24 @@ export async function POST(request: Request) {
       .values({
         id: `p-${crypto.randomUUID().slice(0, 8)}`,
         name,
+        fullName: fullName || null,
         number:
           Number.isFinite(number) && number > 0 ? number : existing.length + 1,
         position,
+        memberType,
+        age: age && Number.isFinite(age) ? age : null,
+        isActive: body.isActive !== false,
         isAdmin: Boolean(body.isAdmin),
+        cpf,
+        rg,
       })
       .returning();
 
-    return NextResponse.json(
-      {
-        id: created.id,
-        name: created.name,
-        number: created.number,
-        position: created.position,
-        isAdmin: created.isAdmin,
-      },
-      { status: 201 }
-    );
+    return NextResponse.json(created, { status: 201 });
   } catch (err) {
     console.error("Add player error:", err);
     return NextResponse.json(
-      { error: "Failed to add player." },
+      { error: "Erro ao adicionar membro." },
       { status: 400 }
     );
   }

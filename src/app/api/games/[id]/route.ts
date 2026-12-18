@@ -2,9 +2,9 @@ import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { cards, games, goals } from "@/db/schema";
+import { cards, games, goals, matchAttendance } from "@/db/schema";
 import { getSessionPlayer } from "@/lib/auth";
-import type { CardEvent, GoalEvent } from "@/lib/types";
+import type { AttendanceStatus, CardEvent, GoalEvent } from "@/lib/types";
 
 export async function PATCH(
   request: Request,
@@ -16,7 +16,7 @@ export async function PATCH(
   }
   if (!sessionPlayer.isAdmin) {
     return NextResponse.json(
-      { error: "Admin permission required." },
+      { error: "Permissão de administrador necessária." },
       { status: 403 }
     );
   }
@@ -33,7 +33,7 @@ export async function PATCH(
       .limit(1);
 
     if (!existing) {
-      return NextResponse.json({ error: "Game not found." }, { status: 404 });
+      return NextResponse.json({ error: "Jogo não encontrado." }, { status: 404 });
     }
 
     const updates: Partial<typeof games.$inferInsert> = {};
@@ -54,7 +54,7 @@ export async function PATCH(
       updates.isHome = body.isHome;
     }
     if (typeof body.competition === "string") {
-      updates.competition = body.competition.trim() || "Friendly";
+      updates.competition = body.competition.trim() || "Amistoso";
     }
     if (
       body.status === "scheduled" ||
@@ -107,7 +107,11 @@ export async function PATCH(
           body.goals.map((g: GoalEvent) => ({
             id: String(g.id || `goal-${crypto.randomUUID().slice(0, 8)}`),
             gameId: id,
-            scorerId: String(g.scorerId),
+            scorerId: g.isGuest ? null : g.scorerId ? String(g.scorerId) : null,
+            isGuest: Boolean(g.isGuest || !g.scorerId),
+            guestName: g.isGuest
+              ? String(g.guestName || "Reserva").trim()
+              : null,
             assistId: g.assistId ? String(g.assistId) : null,
             minute:
               g.minute !== undefined &&
@@ -141,11 +145,27 @@ export async function PATCH(
       }
     }
 
+    if (body.attendance && typeof body.attendance === "object") {
+      await db.delete(matchAttendance).where(eq(matchAttendance.gameId, id));
+      const entries = Object.entries(
+        body.attendance as Record<string, AttendanceStatus>
+      ).filter(([, st]) => st === "P" || st === "F" || st === "X");
+      if (entries.length > 0) {
+        await db.insert(matchAttendance).values(
+          entries.map(([playerId, status]) => ({
+            gameId: id,
+            playerId,
+            status,
+          }))
+        );
+      }
+    }
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Update game error:", err);
     return NextResponse.json(
-      { error: "Failed to update game." },
+      { error: "Erro ao atualizar jogo." },
       { status: 400 }
     );
   }
@@ -161,7 +181,7 @@ export async function DELETE(
   }
   if (!sessionPlayer.isAdmin) {
     return NextResponse.json(
-      { error: "Admin permission required." },
+      { error: "Permissão de administrador necessária." },
       { status: 403 }
     );
   }
@@ -174,7 +194,7 @@ export async function DELETE(
     .returning({ id: games.id });
 
   if (deleted.length === 0) {
-    return NextResponse.json({ error: "Game not found." }, { status: 404 });
+    return NextResponse.json({ error: "Jogo não encontrado." }, { status: 404 });
   }
 
   return NextResponse.json({ ok: true });

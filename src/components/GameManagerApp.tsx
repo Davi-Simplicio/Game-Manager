@@ -6,12 +6,14 @@ import { Database as DatabaseIcon } from "lucide-react";
 import type {
   Database,
   Game,
+  MemberType,
   Player,
   PlayerPosition,
   PollVoteStatus,
   TeamSettings,
 } from "@/lib/types";
 import { CalendarView } from "./CalendarView";
+import { FamilyRegistryView } from "./FamilyRegistryView";
 import { GameFormModal } from "./GameFormModal";
 import { MatchDetailModal } from "./MatchDetailModal";
 import { MatchesListView } from "./MatchesListView";
@@ -45,11 +47,11 @@ export function GameManagerApp() {
         setUnconfigured(true);
         return;
       }
-      if (!res.ok) throw new Error("Failed to load team data");
+      if (!res.ok) throw new Error("Erro ao carregar dados do time");
       const data = (await res.json()) as StateResponse;
       setState(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unexpected error");
+      setError(err instanceof Error ? err.message : "Erro inesperado");
     } finally {
       setLoading(false);
     }
@@ -69,12 +71,12 @@ export function GameManagerApp() {
           setUnconfigured(true);
           return;
         }
-        if (!res.ok) throw new Error("Failed to load team data");
+        if (!res.ok) throw new Error("Erro ao carregar dados do time");
         const data = (await res.json()) as StateResponse;
         if (!cancelled) setState(data);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Unexpected error");
+          setError(err instanceof Error ? err.message : "Erro inesperado");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -104,7 +106,7 @@ export function GameManagerApp() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      alert(data.error || "Could not submit vote.");
+      alert(data.error || "Não foi possível registrar seu voto.");
       return;
     }
     await fetchState();
@@ -127,7 +129,7 @@ export function GameManagerApp() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || "Failed to create game");
+      throw new Error(data.error || "Erro ao agendar jogo");
     }
     await fetchState();
   }
@@ -140,7 +142,7 @@ export function GameManagerApp() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      alert(data.error || "Failed to update game");
+      alert(data.error || "Erro ao atualizar jogo");
       return;
     }
     await fetchState();
@@ -149,7 +151,7 @@ export function GameManagerApp() {
   async function handleDeleteGame(gameId: string) {
     const res = await fetch(`/api/games/${gameId}`, { method: "DELETE" });
     if (!res.ok) {
-      alert("Failed to delete game");
+      alert("Erro ao excluir jogo");
       return;
     }
     setSelectedGameId(null);
@@ -158,8 +160,11 @@ export function GameManagerApp() {
 
   async function handleAddPlayer(payload: {
     name: string;
+    fullName?: string;
     number: number;
     position: PlayerPosition;
+    memberType: MemberType;
+    age?: number;
     isAdmin: boolean;
   }) {
     const res = await fetch("/api/players", {
@@ -168,7 +173,20 @@ export function GameManagerApp() {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      alert("Failed to add player");
+      alert("Erro ao adicionar membro");
+      return;
+    }
+    await fetchState();
+  }
+
+  async function handleUpdatePlayer(playerId: string, patch: Partial<Player>) {
+    const res = await fetch(`/api/players/${playerId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      alert("Erro ao atualizar membro");
       return;
     }
     await fetchState();
@@ -178,7 +196,35 @@ export function GameManagerApp() {
     const res = await fetch(`/api/players/${playerId}`, { method: "DELETE" });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      alert(data.error || "Failed to remove player");
+      alert(data.error || "Erro ao remover membro");
+      return;
+    }
+    await fetchState();
+  }
+
+  async function handleAddFamilyMember(payload: {
+    playerId: string;
+    name: string;
+    relationship?: string;
+    cpf?: string;
+    rg?: string;
+  }) {
+    const res = await fetch("/api/family", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      alert("Erro ao adicionar familiar");
+      return;
+    }
+    await fetchState();
+  }
+
+  async function handleDeleteFamilyMember(familyId: string) {
+    const res = await fetch(`/api/family/${familyId}`, { method: "DELETE" });
+    if (!res.ok) {
+      alert("Erro ao remover familiar");
       return;
     }
     await fetchState();
@@ -191,7 +237,7 @@ export function GameManagerApp() {
       body: JSON.stringify(patch),
     });
     if (!res.ok) {
-      alert("Failed to update settings");
+      alert("Erro ao salvar configurações");
       return;
     }
     await fetchState();
@@ -202,7 +248,7 @@ export function GameManagerApp() {
       <div className="flex min-h-screen items-center justify-center">
         <div className="flex items-center gap-3 text-base-content/70">
           <span className="loading loading-spinner loading-md" />
-          <span>Loading match calendar...</span>
+          <span>Carregando calendário...</span>
         </div>
       </div>
     );
@@ -215,15 +261,15 @@ export function GameManagerApp() {
           <div className="card-body gap-4">
             <div className="flex items-center gap-2">
               <DatabaseIcon className="h-5 w-5" />
-              <h2 className="card-title text-lg">Connect Your Neon Database</h2>
+              <h2 className="card-title text-lg">Conecte seu Banco Neon</h2>
             </div>
             <p className="text-sm text-base-content/70">
-              This app uses PostgreSQL (Neon) and real user accounts. Complete
-              these 3 steps to get started:
+              Este sistema usa PostgreSQL (Neon) e login real. Siga estes 3
+              passos:
             </p>
             <ol className="list-decimal space-y-2 pl-5 text-sm">
               <li>
-                Create a free database at{" "}
+                Crie um banco gratuito em{" "}
                 <a
                   href="https://neon.tech"
                   target="_blank"
@@ -232,16 +278,17 @@ export function GameManagerApp() {
                 >
                   neon.tech
                 </a>{" "}
-                and copy your connection string.
+                e copie sua connection string.
               </li>
               <li>
-                Copy <code>.env.local.example</code> to <code>.env.local</code>{" "}
-                and paste your <code>DATABASE_URL</code> and a random{" "}
-                <code>AUTH_SECRET</code>.
+                Copie <code>.env.local.example</code> para{" "}
+                <code>.env.local</code> e cole sua <code>DATABASE_URL</code> e
+                um <code>AUTH_SECRET</code> aleatório.
               </li>
               <li>
-                Run <code>pnpm run db:push</code> and restart{" "}
-                <code>pnpm run dev</code>.
+                Execute <code>pnpm run db:push</code> (e opcionalmente{" "}
+                <code>pnpm run db:import-excel</code> para importar 2024 e 2025)
+                e reinicie com <code>pnpm run dev</code>.
               </li>
             </ol>
           </div>
@@ -255,7 +302,7 @@ export function GameManagerApp() {
       <div className="flex min-h-screen items-center justify-center p-4">
         <div className="card border border-base-300 bg-base-100 p-6 text-center shadow-xs">
           <p className="font-semibold text-error">
-            {error || "Failed to load data"}
+            {error || "Falha ao carregar os dados"}
           </p>
           <button
             type="button"
@@ -266,7 +313,7 @@ export function GameManagerApp() {
             }}
             className="btn btn-neutral btn-sm mt-3"
           >
-            Retry
+            Tentar novamente
           </button>
         </div>
       </div>
@@ -293,7 +340,7 @@ export function GameManagerApp() {
         }}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-20 sm:px-6 sm:py-6 md:pb-6">
         {activeTab === "calendar" && (
           <CalendarView
             teamName={state.settings.teamName}
@@ -330,6 +377,15 @@ export function GameManagerApp() {
             onAddPlayer={handleAddPlayer}
             onDeletePlayer={handleDeletePlayer}
             onUpdateSettings={handleUpdateSettings}
+          />
+        )}
+
+        {activeTab === "registry" && isAdminMode && (
+          <FamilyRegistryView
+            players={state.players}
+            onUpdatePlayer={handleUpdatePlayer}
+            onAddFamilyMember={handleAddFamilyMember}
+            onDeleteFamilyMember={handleDeleteFamilyMember}
           />
         )}
       </main>

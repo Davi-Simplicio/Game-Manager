@@ -22,7 +22,7 @@ export async function PATCH(request: Request) {
 
     await db
       .insert(teamSettings)
-      .values({ id: 1, teamName: "FC Pelada United", defaultPollOpensDaysBefore: 5 })
+      .values({ id: 1, teamName: "KIFERRO", defaultPollOpensDaysBefore: 5 })
       .onConflictDoNothing();
 
     const updates: Partial<typeof teamSettings.$inferInsert> = {};

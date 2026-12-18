@@ -4,7 +4,7 @@ import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { players } from "@/db/schema";
-import type { Player, PlayerPosition } from "./types";
+import type { MemberType, Player, PlayerPosition } from "./types";
 
 export const SESSION_COOKIE = "gm_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -85,9 +85,13 @@ export async function getSessionPlayer(): Promise<Player | null> {
   return {
     id: row.id,
     name: row.name,
+    fullName: row.fullName ?? undefined,
     email: row.email ?? undefined,
     number: row.number,
     position: row.position as PlayerPosition,
+    memberType: (row.memberType === "staff" ? "staff" : "player") as MemberType,
+    age: row.age ?? undefined,
+    isActive: row.isActive,
     isAdmin: row.isAdmin,
   };
 }

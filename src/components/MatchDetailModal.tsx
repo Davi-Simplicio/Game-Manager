@@ -5,6 +5,7 @@ import {
   Award,
   Calendar,
   Check,
+  ClipboardCheck,
   Clock,
   HelpCircle,
   Lock,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { getMatchOutcome, getPollState } from "@/lib/poll";
 import type {
+  AttendanceStatus,
   CardEvent,
   Game,
   GameStatus,
@@ -27,6 +29,8 @@ import type {
   PollOverride,
   PollVoteStatus,
 } from "@/lib/types";
+
+const GUEST_SCORER_VALUE = "__GUEST__";
 
 interface MatchDetailModalProps {
   teamName: string;
@@ -39,8 +43,7 @@ interface MatchDetailModalProps {
     gameId: string,
     playerId: string,
     status: PollVoteStatus,
-    note?: string,
-    asAdmin?: boolean
+    note?: string
   ) => Promise<void>;
   onUpdateGame: (gameId: string, patch: Partial<Game>) => Promise<void>;
   onDeleteGame: (gameId: string) => Promise<void>;
@@ -60,13 +63,18 @@ export function MatchDetailModal({
   const pollState = getPollState(game);
   const outcome = getMatchOutcome(game);
 
-  const [tab, setTab] = useState<"poll" | "result">(
+  const [tab, setTab] = useState<"poll" | "attendance" | "result">(
     game.status === "completed" ? "result" : "poll"
   );
 
   const existingVote = currentPlayer ? game.pollVotes[currentPlayer.id] : undefined;
   const [voteNote, setVoteNote] = useState(existingVote?.note ?? "");
   const [busy, setBusy] = useState(false);
+
+  // Official post-game attendance (P / F / X)
+  const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>(
+    game.attendance
+  );
 
   // Admin result editing state
   const [status, setStatus] = useState<GameStatus>(game.status);
@@ -81,14 +89,23 @@ export function MatchDetailModal({
   const [goals, setGoals] = useState<GoalEvent[]>(game.goals);
   const [cards, setCards] = useState<CardEvent[]>(game.cards);
 
+  const fieldPlayers = players.filter((p) => p.memberType !== "staff");
+  const staffMembers = players.filter((p) => p.memberType === "staff");
+  const activeMembers = players.filter((p) => p.isActive);
+
   // New goal form
-  const [newScorerId, setNewScorerId] = useState(players[0]?.id ?? "");
+  const [newScorerId, setNewScorerId] = useState(
+    fieldPlayers[0]?.id ?? GUEST_SCORER_VALUE
+  );
+  const [newGuestName, setNewGuestName] = useState("Reserva");
   const [newAssistId, setNewAssistId] = useState("");
   const [newGoalMinute, setNewGoalMinute] = useState("");
   const [newIsPenalty, setNewIsPenalty] = useState(false);
 
   // New card form
-  const [newCardPlayerId, setNewCardPlayerId] = useState(players[0]?.id ?? "");
+  const [newCardPlayerId, setNewCardPlayerId] = useState(
+    fieldPlayers[0]?.id ?? players[0]?.id ?? ""
+  );
   const [newCardType, setNewCardType] = useState<"yellow" | "red">("yellow");
   const [newCardMinute, setNewCardMinute] = useState("");
 
@@ -96,22 +113,32 @@ export function MatchDetailModal({
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
 
-  const yesPlayers = players.filter((p) => game.pollVotes[p.id]?.status === "yes");
-  const maybePlayers = players.filter((p) => game.pollVotes[p.id]?.status === "maybe");
-  const noPlayers = players.filter((p) => game.pollVotes[p.id]?.status === "no");
-  const pendingPlayers = players.filter((p) => !game.pollVotes[p.id]);
+  const yesPlayers = activeMembers.filter(
+    (p) => game.pollVotes[p.id]?.status === "yes"
+  );
+  const maybePlayers = activeMembers.filter(
+    (p) => game.pollVotes[p.id]?.status === "maybe"
+  );
+  const noPlayers = activeMembers.filter(
+    (p) => game.pollVotes[p.id]?.status === "no"
+  );
+  const pendingPlayers = activeMembers.filter((p) => !game.pollVotes[p.id]);
+
+  const presentOfficialCount = Object.values(attendance).filter(
+    (st) => st === "P"
+  ).length;
 
   async function handlePlayerVote(statusChoice: PollVoteStatus) {
     if (!currentPlayer) return;
     setBusy(true);
     try {
-      await onVote(game.id, currentPlayer.id, statusChoice, voteNote, isAdminMode);
+      await onVote(game.id, currentPlayer.id, statusChoice, voteNote);
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleAdminMarkPlayer(
+  async function handleAdminMarkPlayerVote(
     playerId: string,
     statusChoice: PollVoteStatus
   ) {
@@ -121,8 +148,7 @@ export function MatchDetailModal({
         game.id,
         playerId,
         statusChoice,
-        game.pollVotes[playerId]?.note,
-        true
+        game.pollVotes[playerId]?.note
       );
     } finally {
       setBusy(false);
@@ -138,12 +164,46 @@ export function MatchDetailModal({
     }
   }
 
+  function handleCopyPollToAttendance() {
+    const next: Record<string, AttendanceStatus> = {};
+    for (const p of players) {
+      if (!p.isActive) {
+        next[p.id] = "X";
+      } else if (game.pollVotes[p.id]?.status === "yes") {
+        next[p.id] = "P";
+      } else {
+        next[p.id] = "F";
+      }
+    }
+    setAttendance(next);
+  }
+
+  function handleSetAttendance(playerId: string, st: AttendanceStatus) {
+    setAttendance((prev) => ({ ...prev, [playerId]: st }));
+  }
+
+  async function handleSaveAttendance() {
+    setBusy(true);
+    setSaveMessage(null);
+    try {
+      await onUpdateGame(game.id, { attendance });
+      setSaveMessage("Presença salva!");
+      setTimeout(() => setSaveMessage(null), 2500);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleAddGoal() {
     if (!newScorerId) return;
+    const isGuest = newScorerId === GUEST_SCORER_VALUE;
     const goal: GoalEvent = {
       id: `goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      scorerId: newScorerId,
-      assistId: newAssistId && newAssistId !== newScorerId ? newAssistId : undefined,
+      scorerId: isGuest ? undefined : newScorerId,
+      isGuest,
+      guestName: isGuest ? newGuestName.trim() || "Reserva" : undefined,
+      assistId:
+        newAssistId && newAssistId !== newScorerId ? newAssistId : undefined,
       minute: newGoalMinute ? Number(newGoalMinute) : undefined,
       isPenalty: newIsPenalty,
     };
@@ -194,8 +254,9 @@ export function MatchDetailModal({
             : undefined,
         goals,
         cards,
+        attendance,
       });
-      setSaveMessage("Match saved!");
+      setSaveMessage("Resultado salvo!");
       setTimeout(() => setSaveMessage(null), 2500);
     } finally {
       setBusy(false);
@@ -203,7 +264,7 @@ export function MatchDetailModal({
   }
 
   async function handleDelete() {
-    if (!window.confirm(`Delete match against ${game.opponent}?`)) return;
+    if (!window.confirm(`Excluir o jogo contra ${game.opponent}?`)) return;
     setBusy(true);
     try {
       await onDeleteGame(game.id);
@@ -213,11 +274,18 @@ export function MatchDetailModal({
     }
   }
 
+  function renderScorerName(g: GoalEvent): string {
+    if (g.isGuest || !g.scorerId) {
+      return g.guestName || "Reserva";
+    }
+    return playerMap.get(g.scorerId)?.name ?? "Desconhecido";
+  }
+
   return (
-    <dialog className="modal modal-open">
+    <dialog className="modal modal-bottom sm:modal-middle modal-open">
       <div className="modal-box flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden p-0">
         {/* Header */}
-        <div className="border-b border-base-300 bg-base-100 p-5">
+        <div className="border-b border-base-300 bg-base-100 p-4 sm:p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -225,19 +293,23 @@ export function MatchDetailModal({
                   {game.competition}
                 </span>
                 <span className="badge badge-outline badge-sm">
-                  {game.isHome ? "Home" : "Away"}
+                  {game.isHome ? "Casa" : "Fora"}
                 </span>
                 {outcome && (
                   <span
                     className={`badge badge-sm font-bold ${
-                      outcome === "W"
+                      outcome === "V"
                         ? "badge-success"
-                        : outcome === "D"
+                        : outcome === "E"
                         ? "badge-warning"
                         : "badge-error"
                     }`}
                   >
-                    {outcome === "W" ? "WIN" : outcome === "D" ? "DRAW" : "LOSS"}
+                    {outcome === "V"
+                      ? "VITÓRIA"
+                      : outcome === "E"
+                      ? "EMPATE"
+                      : "DERROTA"}
                   </span>
                 )}
               </div>
@@ -251,7 +323,7 @@ export function MatchDetailModal({
                         {game.result.teamScore} - {game.result.opponentScore}
                       </span>
                     ) : (
-                      <span className="mx-1 text-base-content/50">vs</span>
+                      <span className="mx-1 text-base-content/50">x</span>
                     )}{" "}
                     {game.opponent}
                   </>
@@ -263,7 +335,7 @@ export function MatchDetailModal({
                         {game.result.opponentScore} - {game.result.teamScore}
                       </span>
                     ) : (
-                      <span className="mx-1 text-base-content/50">vs</span>
+                      <span className="mx-1 text-base-content/50">x</span>
                     )}{" "}
                     {teamName}
                   </>
@@ -273,10 +345,10 @@ export function MatchDetailModal({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-base-content/70 sm:text-sm">
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5" />
-                  {new Date(`${game.date}T12:00:00`).toLocaleDateString("en-US", {
+                  {new Date(`${game.date}T12:00:00`).toLocaleDateString("pt-BR", {
                     weekday: "long",
+                    day: "2-digit",
                     month: "short",
-                    day: "numeric",
                     year: "numeric",
                   })}
                 </span>
@@ -294,7 +366,7 @@ export function MatchDetailModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close modal"
+              aria-label="Fechar"
               className="btn btn-ghost btn-sm btn-square"
             >
               <X className="h-5 w-5" />
@@ -302,31 +374,49 @@ export function MatchDetailModal({
           </div>
 
           {/* Modal Tabs */}
-          <div role="tablist" className="tabs tabs-border mt-4">
+          <div
+            role="tablist"
+            className="tabs tabs-border mt-3 flex-nowrap overflow-x-auto"
+          >
             <button
               type="button"
               role="tab"
               onClick={() => setTab("poll")}
-              className={`tab gap-1.5 ${tab === "poll" ? "tab-active font-semibold" : ""}`}
+              className={`tab shrink-0 gap-1 text-xs sm:gap-1.5 sm:text-sm ${
+                tab === "poll" ? "tab-active font-semibold" : ""
+              }`}
             >
-              <Users className="h-4 w-4" />
-              Attendance Poll ({yesPlayers.length}/{players.length})
+              <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Enquete ({yesPlayers.length}/{activeMembers.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              onClick={() => setTab("attendance")}
+              className={`tab shrink-0 gap-1 text-xs sm:gap-1.5 sm:text-sm ${
+                tab === "attendance" ? "tab-active font-semibold" : ""
+              }`}
+            >
+              <ClipboardCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Presença ({presentOfficialCount})
             </button>
             <button
               type="button"
               role="tab"
               onClick={() => setTab("result")}
-              className={`tab gap-1.5 ${tab === "result" ? "tab-active font-semibold" : ""}`}
+              className={`tab shrink-0 gap-1 text-xs sm:gap-1.5 sm:text-sm ${
+                tab === "result" ? "tab-active font-semibold" : ""
+              }`}
             >
-              <Award className="h-4 w-4" />
-              Result, Goals &amp; Assists
+              <Award className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Placar &amp; Gols
             </button>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto bg-base-200/40 p-5">
-          {tab === "poll" ? (
+        <div className="flex-1 space-y-4 overflow-y-auto bg-base-200/40 p-3.5 sm:space-y-5 sm:p-5">
+          {tab === "poll" && (
             <>
               {/* Poll Status & Admin Override Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100 p-4">
@@ -341,7 +431,8 @@ export function MatchDetailModal({
                   <div>
                     <p className="text-sm font-semibold">{pollState.label}</p>
                     <p className="text-xs text-base-content/60">
-                      Auto-opens {game.pollOpensDaysBefore} days before kickoff
+                      Abre automaticamente {game.pollOpensDaysBefore} dias antes
+                      do jogo
                     </p>
                   </div>
                 </div>
@@ -361,9 +452,9 @@ export function MatchDetailModal({
                         }`}
                       >
                         {mode === "open"
-                          ? "Force Open"
+                          ? "Abrir Agora"
                           : mode === "closed"
-                          ? "Close"
+                          ? "Fechar"
                           : "Auto"}
                       </button>
                     ))}
@@ -376,11 +467,11 @@ export function MatchDetailModal({
                 <div className="space-y-3 rounded-box border border-base-300 bg-base-100 p-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold">
-                      {currentPlayer.name}, can you play on this day?
+                      {currentPlayer.name}, você vai poder jogar neste dia?
                     </p>
                     {!pollState.isOpen && isAdminMode && (
                       <span className="badge badge-warning badge-xs">
-                        Admin override
+                        Modo Admin
                       </span>
                     )}
                   </div>
@@ -397,7 +488,7 @@ export function MatchDetailModal({
                       }`}
                     >
                       <Check className="h-4 w-4" />
-                      Playing
+                      Vou jogar
                     </button>
                     <button
                       type="button"
@@ -410,7 +501,7 @@ export function MatchDetailModal({
                       }`}
                     >
                       <HelpCircle className="h-4 w-4" />
-                      Maybe
+                      Talvez
                     </button>
                     <button
                       type="button"
@@ -423,7 +514,7 @@ export function MatchDetailModal({
                       }`}
                     >
                       <X className="h-4 w-4" />
-                      Not Playing
+                      Não vou
                     </button>
                   </div>
 
@@ -431,35 +522,41 @@ export function MatchDetailModal({
                     type="text"
                     value={voteNote}
                     onChange={(e) => setVoteNote(e.target.value)}
-                    placeholder="Optional note (e.g., arriving 10m late, bringing ball)..."
+                    placeholder="Observação opcional (ex: chego 10min atrasado)..."
                     className="input input-bordered input-sm w-full"
                   />
                 </div>
               )}
 
               {/* Summary Counters */}
-              <div className="stats stats-horizontal w-full border border-base-300 bg-base-100 shadow-xs">
-                <div className="stat place-items-center p-3">
-                  <div className="stat-title text-xs">Playing</div>
-                  <div className="stat-value text-xl text-success">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-box border border-base-300 bg-base-100 p-2.5 text-center">
+                  <div className="text-[11px] text-base-content/60">
+                    Vão jogar
+                  </div>
+                  <div className="font-mono text-xl font-bold text-success">
                     {yesPlayers.length}
                   </div>
                 </div>
-                <div className="stat place-items-center p-3">
-                  <div className="stat-title text-xs">Maybe</div>
-                  <div className="stat-value text-xl text-warning">
+                <div className="rounded-box border border-base-300 bg-base-100 p-2.5 text-center">
+                  <div className="text-[11px] text-base-content/60">Talvez</div>
+                  <div className="font-mono text-xl font-bold text-warning">
                     {maybePlayers.length}
                   </div>
                 </div>
-                <div className="stat place-items-center p-3">
-                  <div className="stat-title text-xs">Out</div>
-                  <div className="stat-value text-xl text-error">
+                <div className="rounded-box border border-base-300 bg-base-100 p-2.5 text-center">
+                  <div className="text-[11px] text-base-content/60">
+                    Não vão
+                  </div>
+                  <div className="font-mono text-xl font-bold text-error">
                     {noPlayers.length}
                   </div>
                 </div>
-                <div className="stat place-items-center p-3">
-                  <div className="stat-title text-xs">No Reply</div>
-                  <div className="stat-value text-xl text-base-content/50">
+                <div className="rounded-box border border-base-300 bg-base-100 p-2.5 text-center">
+                  <div className="text-[11px] text-base-content/60">
+                    Sem resposta
+                  </div>
+                  <div className="font-mono text-xl font-bold text-base-content/50">
                     {pendingPlayers.length}
                   </div>
                 </div>
@@ -468,10 +565,10 @@ export function MatchDetailModal({
               {/* Squad Response List */}
               <div className="space-y-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/60">
-                  Squad Responses
+                  Respostas da Enquete
                 </h3>
                 <div className="divide-y divide-base-200 overflow-hidden rounded-box border border-base-300 bg-base-100">
-                  {players.map((player) => {
+                  {activeMembers.map((player) => {
                     const vote = game.pollVotes[player.id];
                     return (
                       <div
@@ -480,7 +577,7 @@ export function MatchDetailModal({
                       >
                         <div className="flex items-center gap-3">
                           <span className="badge badge-ghost badge-sm font-mono font-bold">
-                            {player.number}
+                            {player.memberType === "staff" ? "CT" : player.number}
                           </span>
                           <div>
                             <div className="flex items-center gap-2">
@@ -488,7 +585,9 @@ export function MatchDetailModal({
                                 {player.name}
                               </span>
                               <span className="badge badge-outline badge-xs">
-                                {player.position}
+                                {player.memberType === "staff"
+                                  ? "Com. Técnica"
+                                  : player.position}
                               </span>
                             </div>
                             {vote?.note && (
@@ -509,7 +608,7 @@ export function MatchDetailModal({
                                     type="button"
                                     disabled={busy}
                                     onClick={() =>
-                                      handleAdminMarkPlayer(player.id, st)
+                                      handleAdminMarkPlayerVote(player.id, st)
                                     }
                                     className={`btn btn-xs join-item ${
                                       vote?.status === st
@@ -522,10 +621,10 @@ export function MatchDetailModal({
                                     }`}
                                   >
                                     {st === "yes"
-                                      ? "In"
+                                      ? "Vou"
                                       : st === "maybe"
-                                      ? "Maybe"
-                                      : "Out"}
+                                      ? "Talvez"
+                                      : "Não"}
                                   </button>
                                 )
                               )}
@@ -541,14 +640,14 @@ export function MatchDetailModal({
                               }`}
                             >
                               {vote.status === "yes"
-                                ? "Playing"
+                                ? "Vou jogar"
                                 : vote.status === "maybe"
-                                ? "Maybe"
-                                : "Not Playing"}
+                                ? "Talvez"
+                                : "Não vou"}
                             </span>
                           ) : (
                             <span className="text-xs text-base-content/50">
-                              Awaiting reply
+                              Aguardando
                             </span>
                           )}
                         </div>
@@ -558,18 +657,211 @@ export function MatchDetailModal({
                 </div>
               </div>
             </>
-          ) : (
-            /* RESULT, GOALS & ASSISTS TAB */
+          )}
+
+          {tab === "attendance" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100 p-4">
+                <div>
+                  <p className="text-sm font-semibold">
+                    Lista de Presença Oficial (P / F / X)
+                  </p>
+                  <p className="text-xs text-base-content/60">
+                    <strong>P</strong> = Presente • <strong>F</strong> = Falta •{" "}
+                    <strong>X</strong> = Fora do elenco (não conta na %)
+                  </p>
+                </div>
+
+                {isAdminMode && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyPollToAttendance}
+                      className="btn btn-ghost btn-xs border border-base-300"
+                    >
+                      Copiar da Enquete
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleSaveAttendance}
+                      className="btn btn-primary btn-xs gap-1"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      Salvar Presença
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {saveMessage && (
+                <div className="alert alert-success alert-soft py-2 text-xs">
+                  <span>{saveMessage}</span>
+                </div>
+              )}
+
+              {/* Jogadores */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/60">
+                  Jogadores ({fieldPlayers.length})
+                </h3>
+                <div className="divide-y divide-base-200 overflow-hidden rounded-box border border-base-300 bg-base-100">
+                  {fieldPlayers.map((player) => {
+                    const st = attendance[player.id];
+                    return (
+                      <div
+                        key={player.id}
+                        className="flex items-center justify-between gap-2 px-4 py-2"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-xs text-base-content/60">
+                            #{player.number}
+                          </span>
+                          <span className="text-sm font-medium">
+                            {player.name}
+                          </span>
+                          {!player.isActive && (
+                            <span className="badge badge-ghost badge-xs">
+                              Inativo
+                            </span>
+                          )}
+                        </div>
+
+                        {isAdminMode ? (
+                          <div className="join">
+                            {(["P", "F", "X"] as AttendanceStatus[]).map(
+                              (opt) => (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() =>
+                                    handleSetAttendance(player.id, opt)
+                                  }
+                                  className={`btn btn-xs join-item w-8 ${
+                                    st === opt
+                                      ? opt === "P"
+                                        ? "btn-success"
+                                        : opt === "F"
+                                        ? "btn-error"
+                                        : "btn-neutral"
+                                      : "btn-ghost border border-base-300"
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        ) : st ? (
+                          <span
+                            className={`badge badge-sm font-bold ${
+                              st === "P"
+                                ? "badge-success"
+                                : st === "F"
+                                ? "badge-error"
+                                : "badge-ghost"
+                            }`}
+                          >
+                            {st === "P"
+                              ? "Presente"
+                              : st === "F"
+                              ? "Falta"
+                              : "Fora (X)"}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-base-content/40">
+                            —
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Comissão Técnica */}
+              {staffMembers.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/60">
+                    Comissão Técnica ({staffMembers.length})
+                  </h3>
+                  <div className="divide-y divide-base-200 overflow-hidden rounded-box border border-base-300 bg-base-100">
+                    {staffMembers.map((member) => {
+                      const st = attendance[member.id];
+                      return (
+                        <div
+                          key={member.id}
+                          className="flex items-center justify-between gap-2 px-4 py-2"
+                        >
+                          <span className="text-sm font-medium">
+                            {member.name}
+                          </span>
+                          {isAdminMode ? (
+                            <div className="join">
+                              {(["P", "F", "X"] as AttendanceStatus[]).map(
+                                (opt) => (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    onClick={() =>
+                                      handleSetAttendance(member.id, opt)
+                                    }
+                                    className={`btn btn-xs join-item w-8 ${
+                                      st === opt
+                                        ? opt === "P"
+                                          ? "btn-success"
+                                          : opt === "F"
+                                          ? "btn-error"
+                                          : "btn-neutral"
+                                        : "btn-ghost border border-base-300"
+                                    }`}
+                                  >
+                                    {opt}
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          ) : st ? (
+                            <span
+                              className={`badge badge-sm font-bold ${
+                                st === "P"
+                                  ? "badge-success"
+                                  : st === "F"
+                                  ? "badge-error"
+                                  : "badge-ghost"
+                              }`}
+                            >
+                              {st === "P"
+                                ? "Presente"
+                                : st === "F"
+                                ? "Falta"
+                                : "Fora (X)"}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-base-content/40">
+                              —
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "result" && (
             <div className="space-y-5">
               {!isAdminMode ? (
                 game.status !== "completed" || !game.result ? (
                   <div className="rounded-box border border-base-300 bg-base-100 p-8 text-center">
                     <p className="text-sm font-medium">
-                      Result has not been registered yet.
+                      O resultado ainda não foi registrado.
                     </p>
                     <p className="mt-1 text-xs text-base-content/60">
-                      Switch to Admin mode to record the final score, goals, and
-                      assists.
+                      Um administrador pode registrar o placar, gols e
+                      assistências após o jogo.
                     </p>
                   </div>
                 ) : (
@@ -577,12 +869,14 @@ export function MatchDetailModal({
                     <div className="rounded-box border border-base-300 bg-base-100 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold uppercase tracking-wider text-base-content/60">
-                          Match Report
+                          Resumo da Partida
                         </span>
                         {game.result.mvpId && (
                           <span className="badge badge-neutral gap-1">
                             <Award className="h-3.5 w-3.5" />
-                            MVP: {playerMap.get(game.result.mvpId)?.name ?? "Unknown"}
+                            Craque:{" "}
+                            {playerMap.get(game.result.mvpId)?.name ??
+                              "Desconhecido"}
                           </span>
                         )}
                       </div>
@@ -595,11 +889,11 @@ export function MatchDetailModal({
 
                     <div className="rounded-box border border-base-300 bg-base-100 p-4">
                       <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/60">
-                        Goals &amp; Assists ({game.goals.length})
+                        Gols &amp; Assistências ({game.goals.length})
                       </h3>
                       {game.goals.length === 0 ? (
                         <p className="text-xs text-base-content/60">
-                          No goals recorded for {teamName}.
+                          Nenhum gol registrado para o {teamName}.
                         </p>
                       ) : (
                         <ul className="divide-y divide-base-200">
@@ -610,11 +904,16 @@ export function MatchDetailModal({
                             >
                               <div className="flex items-center gap-2">
                                 <span className="badge badge-ghost badge-xs font-mono">
-                                  {g.minute ? `${g.minute}'` : "Goal"}
+                                  {g.minute ? `${g.minute}'` : "Gol"}
                                 </span>
                                 <span className="font-semibold">
-                                  {playerMap.get(g.scorerId)?.name ?? "Unknown"}
+                                  {renderScorerName(g)}
                                 </span>
+                                {g.isGuest && (
+                                  <span className="badge badge-outline badge-xs">
+                                    Reserva
+                                  </span>
+                                )}
                                 {g.isPenalty && (
                                   <span className="badge badge-outline badge-xs">
                                     PEN
@@ -623,9 +922,10 @@ export function MatchDetailModal({
                               </div>
                               {g.assistId && (
                                 <span className="text-xs text-base-content/70">
-                                  Assist:{" "}
+                                  Assistência:{" "}
                                   <strong>
-                                    {playerMap.get(g.assistId)?.name ?? "Unknown"}
+                                    {playerMap.get(g.assistId)?.name ??
+                                      "Desconhecido"}
                                   </strong>
                                 </span>
                               )}
@@ -638,7 +938,7 @@ export function MatchDetailModal({
                     {game.cards.length > 0 && (
                       <div className="rounded-box border border-base-300 bg-base-100 p-4">
                         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/60">
-                          Cards ({game.cards.length})
+                          Cartões ({game.cards.length})
                         </h3>
                         <ul className="space-y-2">
                           {game.cards.map((c) => (
@@ -652,7 +952,8 @@ export function MatchDetailModal({
                                 }`}
                               />
                               <span>
-                                {playerMap.get(c.playerId)?.name ?? "Unknown"}
+                                {playerMap.get(c.playerId)?.name ??
+                                  "Desconhecido"}
                               </span>
                               {c.minute && (
                                 <span className="font-mono text-xs text-base-content/60">
@@ -672,8 +973,9 @@ export function MatchDetailModal({
                   <div className="alert alert-soft py-2.5 text-xs">
                     <Shield className="h-4 w-4 shrink-0" />
                     <span>
-                      Admin Mode: Register final score, goal scorers, assists,
-                      cards, and MVP.
+                      Modo Admin: Registre o placar final, autores dos gols
+                      (incluindo Reserva/Convidado), assistências, cartões e
+                      craque do jogo.
                     </span>
                   </div>
 
@@ -681,22 +983,22 @@ export function MatchDetailModal({
                   <div className="grid gap-3 rounded-box border border-base-300 bg-base-100 p-4 sm:grid-cols-3">
                     <label className="form-control w-full">
                       <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                        Match Status
+                        Status do Jogo
                       </span>
                       <select
                         value={status}
                         onChange={(e) => setStatus(e.target.value as GameStatus)}
                         className="select select-bordered select-sm w-full"
                       >
-                        <option value="scheduled">Scheduled</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
+                        <option value="scheduled">Agendado</option>
+                        <option value="completed">Realizado</option>
+                        <option value="cancelled">Cancelado</option>
                       </select>
                     </label>
 
                     <label className="form-control w-full">
                       <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                        {teamName} Goals
+                        Gols {teamName}
                       </span>
                       <input
                         type="number"
@@ -712,7 +1014,7 @@ export function MatchDetailModal({
 
                     <label className="form-control w-full">
                       <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                        {game.opponent} Goals
+                        Gols {game.opponent}
                       </span>
                       <input
                         type="number"
@@ -728,15 +1030,15 @@ export function MatchDetailModal({
 
                     <label className="form-control w-full sm:col-span-1">
                       <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                        Man of the Match (MVP)
+                        Craque do Jogo (MVP)
                       </span>
                       <select
                         value={mvpId}
                         onChange={(e) => setMvpId(e.target.value)}
                         className="select select-bordered select-sm w-full"
                       >
-                        <option value="">None selected</option>
-                        {players.map((p) => (
+                        <option value="">Nenhum</option>
+                        {fieldPlayers.map((p) => (
                           <option key={p.id} value={p.id}>
                             #{p.number} {p.name}
                           </option>
@@ -746,13 +1048,13 @@ export function MatchDetailModal({
 
                     <label className="form-control w-full sm:col-span-2">
                       <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                        Match Notes
+                        Observações
                       </span>
                       <input
                         type="text"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Quick summary of how the match went..."
+                        placeholder="Resumo da partida..."
                         className="input input-bordered input-sm w-full"
                       />
                     </label>
@@ -761,7 +1063,7 @@ export function MatchDetailModal({
                   {/* Goals & Assists Editor */}
                   <div className="space-y-3 rounded-box border border-base-300 bg-base-100 p-4">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/70">
-                      Goals &amp; Assists ({goals.length})
+                      Gols &amp; Assistências ({goals.length})
                     </h3>
 
                     <div className="grid gap-2 sm:grid-cols-12">
@@ -770,27 +1072,40 @@ export function MatchDetailModal({
                         onChange={(e) => setNewScorerId(e.target.value)}
                         className="select select-bordered select-sm sm:col-span-4"
                       >
-                        {players.map((p) => (
+                        <option value={GUEST_SCORER_VALUE}>
+                          ★ Reserva / Convidado
+                        </option>
+                        {fieldPlayers.map((p) => (
                           <option key={p.id} value={p.id}>
-                            Goal: {p.name}
+                            Gol: {p.name}
                           </option>
                         ))}
                       </select>
 
-                      <select
-                        value={newAssistId}
-                        onChange={(e) => setNewAssistId(e.target.value)}
-                        className="select select-bordered select-sm sm:col-span-4"
-                      >
-                        <option value="">No assist</option>
-                        {players
-                          .filter((p) => p.id !== newScorerId)
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              Assist: {p.name}
-                            </option>
-                          ))}
-                      </select>
+                      {newScorerId === GUEST_SCORER_VALUE ? (
+                        <input
+                          type="text"
+                          value={newGuestName}
+                          onChange={(e) => setNewGuestName(e.target.value)}
+                          placeholder="Nome do reserva"
+                          className="input input-bordered input-sm sm:col-span-4"
+                        />
+                      ) : (
+                        <select
+                          value={newAssistId}
+                          onChange={(e) => setNewAssistId(e.target.value)}
+                          className="select select-bordered select-sm sm:col-span-4"
+                        >
+                          <option value="">Sem assistência</option>
+                          {fieldPlayers
+                            .filter((p) => p.id !== newScorerId)
+                            .map((p) => (
+                              <option key={p.id} value={p.id}>
+                                Assist.: {p.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
 
                       <input
                         type="number"
@@ -819,7 +1134,7 @@ export function MatchDetailModal({
                         onChange={(e) => setNewIsPenalty(e.target.checked)}
                         className="checkbox checkbox-xs"
                       />
-                      Penalty goal
+                      Gol de pênalti
                     </label>
 
                     {goals.length > 0 && (
@@ -831,11 +1146,16 @@ export function MatchDetailModal({
                           >
                             <div className="flex items-center gap-2">
                               <span className="badge badge-ghost badge-xs font-mono">
-                                {g.minute ? `${g.minute}'` : "Goal"}
+                                {g.minute ? `${g.minute}'` : "Gol"}
                               </span>
                               <span className="font-semibold">
-                                {playerMap.get(g.scorerId)?.name ?? "Unknown"}
+                                {renderScorerName(g)}
                               </span>
+                              {g.isGuest && (
+                                <span className="badge badge-outline badge-xs">
+                                  Reserva
+                                </span>
+                              )}
                               {g.isPenalty && (
                                 <span className="badge badge-outline badge-xs">
                                   PEN
@@ -843,8 +1163,10 @@ export function MatchDetailModal({
                               )}
                               {g.assistId && (
                                 <span className="text-base-content/60">
-                                  (Assist:{" "}
-                                  {playerMap.get(g.assistId)?.name ?? "Unknown"})
+                                  (Assist.:{" "}
+                                  {playerMap.get(g.assistId)?.name ??
+                                    "Desconhecido"}
+                                  )
                                 </span>
                               )}
                             </div>
@@ -864,7 +1186,7 @@ export function MatchDetailModal({
                   {/* Cards Editor */}
                   <div className="space-y-3 rounded-box border border-base-300 bg-base-100 p-4">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/70">
-                      Yellow / Red Cards ({cards.length})
+                      Cartões Amarelos / Vermelhos ({cards.length})
                     </h3>
                     <div className="grid gap-2 sm:grid-cols-12">
                       <select
@@ -872,7 +1194,7 @@ export function MatchDetailModal({
                         onChange={(e) => setNewCardPlayerId(e.target.value)}
                         className="select select-bordered select-sm sm:col-span-5"
                       >
-                        {players.map((p) => (
+                        {fieldPlayers.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
                           </option>
@@ -886,8 +1208,8 @@ export function MatchDetailModal({
                         }
                         className="select select-bordered select-sm sm:col-span-3"
                       >
-                        <option value="yellow">Yellow Card</option>
-                        <option value="red">Red Card</option>
+                        <option value="yellow">Amarelo</option>
+                        <option value="red">Vermelho</option>
                       </select>
 
                       <input
@@ -924,7 +1246,8 @@ export function MatchDetailModal({
                                 }`}
                               />
                               <span className="font-medium">
-                                {playerMap.get(c.playerId)?.name ?? "Unknown"}
+                                {playerMap.get(c.playerId)?.name ??
+                                  "Desconhecido"}
                               </span>
                               {c.minute && (
                                 <span className="font-mono text-base-content/60">
@@ -954,7 +1277,7 @@ export function MatchDetailModal({
                       className="btn btn-outline btn-error btn-sm gap-1.5"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      Delete Match
+                      Excluir Jogo
                     </button>
 
                     <div className="flex items-center gap-3">
@@ -970,7 +1293,7 @@ export function MatchDetailModal({
                         className="btn btn-primary btn-sm gap-1.5"
                       >
                         <Save className="h-4 w-4" />
-                        Save Match Result
+                        Salvar Resultado
                       </button>
                     </div>
                   </div>
@@ -983,7 +1306,7 @@ export function MatchDetailModal({
 
       <form method="dialog" className="modal-backdrop">
         <button type="button" onClick={onClose}>
-          close
+          fechar
         </button>
       </form>
     </dialog>

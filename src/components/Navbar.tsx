@@ -1,9 +1,17 @@
 "use client";
 
-import { Calendar, ListChecks, LogOut, Plus, Shield, Users } from "lucide-react";
+import {
+  Calendar,
+  FileText,
+  ListChecks,
+  LogOut,
+  Plus,
+  Shield,
+  Users,
+} from "lucide-react";
 import type { Player } from "@/lib/types";
 
-export type ActiveTab = "calendar" | "matches" | "squad";
+export type ActiveTab = "calendar" | "matches" | "squad" | "registry";
 
 interface NavbarProps {
   teamName: string;
@@ -23,89 +31,140 @@ export function Navbar({
   onNewGame,
 }: NavbarProps) {
   const isAdminMode = Boolean(currentPlayer.isAdmin);
-  const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
-    { id: "calendar", label: "Calendar", icon: <Calendar className="h-4 w-4" /> },
-    { id: "matches", label: "Matches", icon: <ListChecks className="h-4 w-4" /> },
-    { id: "squad", label: "Squad & Stats", icon: <Users className="h-4 w-4" /> },
+  const tabs: {
+    id: ActiveTab;
+    label: string;
+    shortLabel: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      id: "calendar",
+      label: "Calendário",
+      shortLabel: "Agenda",
+      icon: <Calendar className="h-4 w-4" />,
+    },
+    {
+      id: "matches",
+      label: "Jogos",
+      shortLabel: "Jogos",
+      icon: <ListChecks className="h-4 w-4" />,
+    },
+    {
+      id: "squad",
+      label: "Elenco & Stats",
+      shortLabel: "Elenco",
+      icon: <Users className="h-4 w-4" />,
+    },
+    ...(isAdminMode
+      ? [
+          {
+            id: "registry" as const,
+            label: "Cadastro & Família",
+            shortLabel: "Cadastro",
+            icon: <FileText className="h-4 w-4" />,
+          },
+        ]
+      : []),
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100">
-      <div className="navbar mx-auto max-w-7xl flex-wrap gap-3 px-4 sm:px-6">
-        {/* Brand */}
-        <div className="flex-1">
-          <div className="flex flex-col">
-            <span className="text-base font-bold leading-tight text-base-content sm:text-lg">
-              {teamName}
-            </span>
-            <span className="text-xs text-base-content/60">
-              Game Calendar &amp; Attendance
-            </span>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="order-3 w-full sm:order-2 sm:w-auto">
-          <div role="tablist" className="tabs tabs-box w-full sm:w-auto">
-            {tabs.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  type="button"
-                  onClick={() => onTabChange(tab.id)}
-                  className={`tab flex-1 gap-1.5 sm:flex-initial ${
-                    active ? "tab-active font-semibold" : ""
-                  }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Logged-in User & Actions */}
-        <div className="order-2 flex items-center gap-2 sm:order-3">
-          <div className="flex items-center gap-2 rounded-box border border-base-300 bg-base-200/60 px-3 py-1.5 text-xs">
-            <span className="font-mono font-bold text-base-content/70">
-              #{currentPlayer.number}
-            </span>
-            <span className="font-semibold text-base-content">
-              {currentPlayer.name}
-            </span>
-            {isAdminMode && (
-              <span className="badge badge-neutral badge-xs gap-0.5">
-                <Shield className="h-2.5 w-2.5" />
-                Admin
+    <>
+      <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100">
+        <div className="navbar mx-auto max-w-7xl gap-2 px-3 sm:px-6">
+          {/* Brand */}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col">
+              <span className="truncate text-base font-bold leading-tight text-base-content sm:text-lg">
+                {teamName}
               </span>
-            )}
+              <span className="hidden text-xs text-base-content/60 sm:block">
+                Calendário, Presença &amp; Estatísticas
+              </span>
+            </div>
           </div>
 
-          {isAdminMode && (
+          {/* Desktop Navigation Tabs */}
+          <div className="hidden md:block">
+            <div role="tablist" className="tabs tabs-box">
+              {tabs.map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    type="button"
+                    onClick={() => onTabChange(tab.id)}
+                    className={`tab gap-1.5 ${
+                      active ? "tab-active font-semibold" : ""
+                    }`}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Logged-in User & Actions */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 rounded-box border border-base-300 bg-base-200/60 px-2.5 py-1.5 text-xs">
+              <span className="font-mono font-bold text-base-content/70">
+                #{currentPlayer.number}
+              </span>
+              <span className="max-w-[90px] truncate font-semibold text-base-content sm:max-w-none">
+                {currentPlayer.name}
+              </span>
+              {isAdminMode && (
+                <span className="badge badge-neutral badge-xs hidden gap-0.5 sm:inline-flex">
+                  <Shield className="h-2.5 w-2.5" />
+                  Admin
+                </span>
+              )}
+            </div>
+
+            {isAdminMode && (
+              <button
+                type="button"
+                onClick={onNewGame}
+                title="Novo Jogo"
+                className="btn btn-primary btn-sm btn-square sm:btn-sm sm:w-auto sm:px-3 sm:gap-1"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Novo Jogo</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={onNewGame}
-              className="btn btn-primary btn-sm gap-1"
+              onClick={onLogout}
+              title="Sair"
+              className="btn btn-ghost btn-sm btn-square border border-base-300 sm:w-auto sm:px-3 sm:gap-1"
             >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">New Game</span>
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Sair</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onLogout}
-            title="Sign out"
-            className="btn btn-ghost btn-sm gap-1 border border-base-300"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Sign Out</span>
-          </button>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="dock dock-sm z-30 border-t border-base-300 bg-base-100 md:hidden">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              className={active ? "dock-active text-primary" : "text-base-content/70"}
+            >
+              {tab.icon}
+              <span className="dock-label text-[11px]">{tab.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </>
   );
 }

@@ -26,7 +26,7 @@ interface CalendarViewProps {
   onQuickVote: (gameId: string, status: PollVoteStatus) => Promise<void>;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 function formatYMD(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -50,7 +50,13 @@ export function CalendarView({
 
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [votingBusy, setVotingBusy] = useState(false);
+
+  const activePlayers = useMemo(
+    () => players.filter((p) => p.isActive),
+    [players]
+  );
 
   const gamesByDate = useMemo(() => {
     const map = new Map<string, Game[]>();
@@ -61,6 +67,14 @@ export function CalendarView({
     }
     return map;
   }, [games]);
+
+  const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
+  const monthGames = useMemo(
+    () => games.filter((g) => g.date.startsWith(monthPrefix)),
+    [games, monthPrefix]
+  );
+
+  const selectedDayGames = gamesByDate.get(selectedDate) ?? [];
 
   const nextMatch = useMemo(() => {
     return games.find((g) => g.status === "scheduled" && g.date >= todayStr);
@@ -107,10 +121,13 @@ export function CalendarView({
     return cells;
   }, [viewYear, viewMonth]);
 
-  const monthTitle = new Date(viewYear, viewMonth, 1).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthTitle = new Date(viewYear, viewMonth, 1).toLocaleDateString(
+    "pt-BR",
+    {
+      month: "long",
+      year: "numeric",
+    }
+  );
 
   function goPrevMonth() {
     if (viewMonth === 0) {
@@ -133,6 +150,7 @@ export function CalendarView({
   function goToday() {
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
+    setSelectedDate(todayStr);
   }
 
   async function handleQuickVote(status: PollVoteStatus) {
@@ -145,15 +163,25 @@ export function CalendarView({
     }
   }
 
+  function getDotClass(game: Game): string {
+    const outcome = getMatchOutcome(game);
+    const poll = getPollState(game);
+    if (outcome === "V") return "bg-success";
+    if (outcome === "E") return "bg-warning";
+    if (outcome === "D") return "bg-error";
+    if (poll.isOpen) return "bg-primary";
+    return "bg-base-content/40";
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Next Match Card */}
       {nextMatch && nextMatchPoll && (
         <section className="card border border-base-300 bg-base-100 shadow-xs">
-          <div className="card-body flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="card-body flex-col justify-between gap-4 p-4 sm:p-6 lg:flex-row lg:items-center">
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="badge badge-neutral badge-sm">Next Match</span>
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="badge badge-neutral badge-sm">Próximo Jogo</span>
                 <span className="badge badge-ghost badge-sm">
                   {nextMatch.competition}
                 </span>
@@ -162,55 +190,60 @@ export function CalendarView({
                     nextMatchPoll.isOpen ? "badge-primary" : "badge-outline"
                   }`}
                 >
-                  {nextMatchPoll.isOpen ? "Poll Open" : nextMatchPoll.label}
+                  {nextMatchPoll.isOpen ? "Enquete Aberta" : nextMatchPoll.label}
                 </span>
               </div>
 
-              <h2 className="text-xl font-bold sm:text-2xl">
+              <h2 className="text-lg font-bold sm:text-2xl">
                 {nextMatch.isHome
-                  ? `${teamName} vs ${nextMatch.opponent}`
-                  : `${nextMatch.opponent} vs ${teamName}`}
+                  ? `${teamName} x ${nextMatch.opponent}`
+                  : `${nextMatch.opponent} x ${teamName}`}
               </h2>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-base-content/70">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-base-content/70 sm:text-sm">
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4" />
+                  <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   {new Date(`${nextMatch.date}T12:00:00`).toLocaleDateString(
-                    "en-US",
-                    { weekday: "short", month: "short", day: "numeric" }
+                    "pt-BR",
+                    { weekday: "short", day: "2-digit", month: "short" }
                   )}{" "}
-                  at {nextMatch.time}
+                  às {nextMatch.time}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4" />
+                  <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   {nextMatch.location}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-4 w-4" />
+                  <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   {
                     Object.values(nextMatch.pollVotes).filter(
                       (v) => v.status === "yes"
                     ).length
                   }{" "}
-                  / {players.length} confirmed
+                  / {activePlayers.length} confirmados
                 </span>
               </div>
             </div>
 
             {/* Quick RSVP */}
-            <div className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-200/60 p-4 sm:min-w-[300px]">
+            <div className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-200/60 p-3.5 sm:min-w-[310px] sm:p-4">
               {nextMatchPoll.isOpen && currentPlayer ? (
                 <>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-base-content/70">
-                      Availability for{" "}
+                      Presença de{" "}
                       <strong className="text-base-content">
                         {currentPlayer.name}
                       </strong>
                     </span>
                     {nextMatch.pollVotes[currentPlayer.id] && (
-                      <span className="badge badge-ghost badge-xs uppercase">
-                        {nextMatch.pollVotes[currentPlayer.id].status}
+                      <span className="badge badge-ghost badge-xs">
+                        {nextMatch.pollVotes[currentPlayer.id].status === "yes"
+                          ? "Vou jogar"
+                          : nextMatch.pollVotes[currentPlayer.id].status ===
+                            "maybe"
+                          ? "Talvez"
+                          : "Não vou"}
                       </span>
                     )}
                   </div>
@@ -219,19 +252,19 @@ export function CalendarView({
                       [
                         {
                           status: "yes" as const,
-                          label: "Playing",
+                          label: "Vou",
                           icon: <Check className="h-3.5 w-3.5" />,
                           activeClass: "btn-success",
                         },
                         {
                           status: "maybe" as const,
-                          label: "Maybe",
+                          label: "Talvez",
                           icon: <HelpCircle className="h-3.5 w-3.5" />,
                           activeClass: "btn-warning",
                         },
                         {
                           status: "no" as const,
-                          label: "Out",
+                          label: "Não vou",
                           icon: <X className="h-3.5 w-3.5" />,
                           activeClass: "btn-error",
                         },
@@ -246,14 +279,14 @@ export function CalendarView({
                           type="button"
                           disabled={votingBusy}
                           onClick={() => handleQuickVote(btn.status)}
-                          className={`btn btn-sm gap-1 ${
+                          className={`btn btn-sm h-9 gap-1 ${
                             selected
                               ? btn.activeClass
                               : "btn-outline border-base-300 bg-base-100"
                           }`}
                         >
                           {btn.icon}
-                          {btn.label}
+                          <span>{btn.label}</span>
                         </button>
                       );
                     })}
@@ -261,17 +294,17 @@ export function CalendarView({
                 </>
               ) : (
                 <p className="text-xs text-base-content/70">
-                  {nextMatchPoll.label}. Open the match to view details
-                  {isAdminMode ? " or open the poll manually." : "."}
+                  {nextMatchPoll.label}. Abra o jogo para ver detalhes
+                  {isAdminMode ? " ou abrir a enquete manualmente." : "."}
                 </p>
               )}
 
               <button
                 type="button"
                 onClick={() => onSelectGame(nextMatch)}
-                className="btn btn-sm btn-neutral w-full"
+                className="btn btn-sm btn-neutral h-9 w-full"
               >
-                View Match &amp; Poll
+                Abrir Jogo &amp; Enquete
               </button>
             </div>
           </div>
@@ -280,38 +313,40 @@ export function CalendarView({
 
       {/* Monthly Calendar */}
       <section className="card border border-base-300 bg-base-100 shadow-xs">
-        <div className="card-body p-4 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="card-body p-3.5 sm:p-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
             <div>
-              <h2 className="text-lg font-bold sm:text-xl">{monthTitle}</h2>
-              <p className="text-xs text-base-content/60">
-                Select a match to vote in the poll or check results
-                {isAdminMode ? " • Hover any day to add a match" : ""}
+              <h2 className="text-base font-bold capitalize sm:text-xl">
+                {monthTitle}
+              </h2>
+              <p className="hidden text-xs text-base-content/60 md:block">
+                Clique em um jogo para votar na enquete ou ver resultado
+                {isAdminMode ? " • Passe o mouse em um dia para agendar jogo" : ""}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={goToday}
-                className="btn btn-sm btn-ghost border border-base-300"
+                className="btn btn-xs sm:btn-sm btn-ghost border border-base-300"
               >
-                Today
+                Hoje
               </button>
               <div className="join">
                 <button
                   type="button"
-                  aria-label="Previous month"
+                  aria-label="Mês anterior"
                   onClick={goPrevMonth}
-                  className="btn btn-sm btn-ghost join-item border border-base-300"
+                  className="btn btn-xs sm:btn-sm btn-ghost join-item border border-base-300"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  aria-label="Next month"
+                  aria-label="Próximo mês"
                   onClick={goNextMonth}
-                  className="btn btn-sm btn-ghost join-item border border-base-300"
+                  className="btn btn-xs sm:btn-sm btn-ghost join-item border border-base-300"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -320,40 +355,215 @@ export function CalendarView({
           </div>
 
           {/* Legend */}
-          <div className="mb-3 flex flex-wrap items-center gap-4 text-xs text-base-content/70">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="badge badge-primary badge-xs" />
-              Poll Open
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-base-content/70 sm:gap-4 sm:text-xs">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-primary" />
+              Enquete Aberta
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="badge badge-ghost badge-xs border border-base-300" />
-              Scheduled
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-base-content/40" />
+              Agendado
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="badge badge-success badge-xs" />
-              Win
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-success" />
+              Vitória
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="badge badge-warning badge-xs" />
-              Draw
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-warning" />
+              Empate
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="badge badge-error badge-xs" />
-              Loss
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-error" />
+              Derrota
             </span>
           </div>
 
           {/* Weekday headers */}
-          <div className="grid grid-cols-7 border-b border-base-300 text-center text-xs font-semibold uppercase tracking-wide text-base-content/60">
+          <div className="grid grid-cols-7 border-b border-base-300 text-center text-[11px] font-semibold uppercase tracking-wide text-base-content/60 sm:text-xs">
             {WEEKDAYS.map((day) => (
-              <div key={day} className="py-2">
+              <div key={day} className="py-1.5 sm:py-2">
                 {day}
               </div>
             ))}
           </div>
 
-          {/* Day grid */}
-          <div className="grid grid-cols-7 gap-1.5 pt-2">
+          {/* MOBILE Compact Touch Calendar (< md) */}
+          <div className="grid grid-cols-7 gap-1 pt-2 md:hidden">
+            {calendarCells.map((cell) => {
+              const dayGames = gamesByDate.get(cell.dateStr) ?? [];
+              const isToday = cell.dateStr === todayStr;
+              const isSelected = cell.dateStr === selectedDate;
+
+              return (
+                <button
+                  key={cell.dateStr}
+                  type="button"
+                  onClick={() => setSelectedDate(cell.dateStr)}
+                  className={`flex h-12 flex-col items-center justify-center gap-1 rounded-box border text-xs transition ${
+                    cell.inMonth
+                      ? "border-transparent"
+                      : "border-transparent opacity-35"
+                  } ${
+                    isSelected
+                      ? "border-primary bg-primary/10 font-bold text-primary"
+                      : isToday
+                      ? "bg-base-200 font-bold"
+                      : "hover:bg-base-200/60"
+                  }`}
+                >
+                  <span>{cell.day}</span>
+                  <div className="flex h-1.5 items-center gap-0.5">
+                    {dayGames.slice(0, 3).map((g) => (
+                      <span
+                        key={g.id}
+                        className={`h-1.5 w-1.5 rounded-full ${getDotClass(g)}`}
+                      />
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* MOBILE Selected Day + Month Games List (< md) */}
+          <div className="mt-4 space-y-3 border-t border-base-200 pt-4 md:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/70">
+                {new Date(`${selectedDate}T12:00:00`).toLocaleDateString(
+                  "pt-BR",
+                  { weekday: "long", day: "2-digit", month: "short" }
+                )}
+              </h3>
+              {isAdminMode && (
+                <button
+                  type="button"
+                  onClick={() => onQuickCreateGame(selectedDate)}
+                  className="btn btn-primary btn-xs gap-1"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Agendar neste dia
+                </button>
+              )}
+            </div>
+
+            {selectedDayGames.length > 0 ? (
+              <div className="space-y-2">
+                {selectedDayGames.map((game) => {
+                  const outcome = getMatchOutcome(game);
+                  const poll = getPollState(game);
+                  const yesCount = Object.values(game.pollVotes).filter(
+                    (v) => v.status === "yes"
+                  ).length;
+                  return (
+                    <button
+                      key={game.id}
+                      type="button"
+                      onClick={() => onSelectGame(game)}
+                      className="flex w-full items-center justify-between gap-3 rounded-box border border-base-300 bg-base-200/50 p-3 text-left active:bg-base-200"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold">
+                          {game.isHome ? `${teamName} x ${game.opponent}` : `${game.opponent} x ${teamName}`}
+                        </div>
+                        <div className="mt-0.5 text-xs text-base-content/70">
+                          {game.time} • {game.location}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {game.status === "completed" && game.result ? (
+                          <span
+                            className={`badge badge-sm font-mono font-bold ${
+                              outcome === "V"
+                                ? "badge-success"
+                                : outcome === "E"
+                                ? "badge-warning"
+                                : "badge-error"
+                            }`}
+                          >
+                            {outcome} {game.result.teamScore}-
+                            {game.result.opponentScore}
+                          </span>
+                        ) : (
+                          <span
+                            className={`badge badge-sm ${
+                              poll.isOpen ? "badge-primary" : "badge-ghost"
+                            }`}
+                          >
+                            {yesCount}/{activePlayers.length} vão
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-base-content/50">
+                Nenhum jogo neste dia.
+              </p>
+            )}
+
+            {monthGames.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-base-content/60">
+                  Todos os jogos do mês ({monthGames.length})
+                </h4>
+                <div className="divide-y divide-base-200 overflow-hidden rounded-box border border-base-300">
+                  {monthGames.map((game) => {
+                    const outcome = getMatchOutcome(game);
+                    const poll = getPollState(game);
+                    return (
+                      <button
+                        key={game.id}
+                        type="button"
+                        onClick={() => onSelectGame(game)}
+                        className="flex w-full items-center justify-between gap-2 bg-base-100 px-3 py-2.5 text-left active:bg-base-200"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold">
+                            {new Date(`${game.date}T12:00:00`).toLocaleDateString(
+                              "pt-BR",
+                              { day: "2-digit", month: "2-digit" }
+                            )}{" "}
+                            • {game.isHome ? "x " : "@ "}
+                            {game.opponent}
+                          </div>
+                          <div className="text-[11px] text-base-content/60">
+                            {game.time} • {game.location}
+                          </div>
+                        </div>
+                        {game.status === "completed" && game.result ? (
+                          <span
+                            className={`badge badge-xs font-mono font-bold ${
+                              outcome === "V"
+                                ? "badge-success"
+                                : outcome === "E"
+                                ? "badge-warning"
+                                : "badge-error"
+                            }`}
+                          >
+                            {outcome} {game.result.teamScore}-
+                            {game.result.opponentScore}
+                          </span>
+                        ) : (
+                          <span
+                            className={`badge badge-xs ${
+                              poll.isOpen ? "badge-primary" : "badge-outline"
+                            }`}
+                          >
+                            {poll.isOpen ? "Enquete" : "Agendado"}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* DESKTOP Full Calendar Grid (md+) */}
+          <div className="hidden grid-cols-7 gap-1.5 pt-2 md:grid">
             {calendarCells.map((cell) => {
               const dayGames = gamesByDate.get(cell.dateStr) ?? [];
               const isToday = cell.dateStr === todayStr;
@@ -361,7 +571,7 @@ export function CalendarView({
               return (
                 <div
                   key={cell.dateStr}
-                  className={`group flex min-h-[96px] flex-col rounded-box border p-1.5 transition sm:min-h-[112px] sm:p-2 ${
+                  className={`group flex min-h-[112px] flex-col rounded-box border p-2 transition ${
                     cell.inMonth
                       ? "border-base-300 bg-base-100"
                       : "border-base-200 bg-base-200/40 opacity-50"
@@ -381,7 +591,7 @@ export function CalendarView({
                     {isAdminMode && (
                       <button
                         type="button"
-                        title={`Schedule game on ${cell.dateStr}`}
+                        title={`Agendar jogo em ${cell.dateStr}`}
                         onClick={() => onQuickCreateGame(cell.dateStr)}
                         className="btn btn-ghost btn-xs btn-square opacity-0 transition group-hover:opacity-100"
                       >
@@ -400,13 +610,13 @@ export function CalendarView({
 
                       let pillStyle =
                         "border-base-300 bg-base-200 text-base-content hover:bg-base-300/70";
-                      if (outcome === "W") {
+                      if (outcome === "V") {
                         pillStyle =
                           "border-success/40 bg-success/15 text-base-content hover:bg-success/25";
-                      } else if (outcome === "D") {
+                      } else if (outcome === "E") {
                         pillStyle =
                           "border-warning/40 bg-warning/15 text-base-content hover:bg-warning/25";
-                      } else if (outcome === "L") {
+                      } else if (outcome === "D") {
                         pillStyle =
                           "border-error/40 bg-error/15 text-base-content hover:bg-error/25";
                       } else if (poll.isOpen) {
@@ -422,7 +632,7 @@ export function CalendarView({
                           className={`w-full cursor-pointer rounded border p-1.5 text-left transition ${pillStyle}`}
                         >
                           <div className="truncate text-[11px] font-semibold leading-tight">
-                            {game.isHome ? "vs " : "@ "}
+                            {game.isHome ? "x " : "@ "}
                             {game.opponent}
                           </div>
                           <div className="mt-0.5 flex items-center justify-between text-[10px] text-base-content/75">
@@ -435,8 +645,8 @@ export function CalendarView({
                               <span>{game.time}</span>
                             )}
                             {game.status === "scheduled" && (
-                              <span className="hidden sm:inline">
-                                {confirmedCount}/{players.length} in
+                              <span>
+                                {confirmedCount}/{activePlayers.length}
                               </span>
                             )}
                           </div>

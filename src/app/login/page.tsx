@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, LogIn, UserPlus } from "lucide-react";
-import type { PlayerPosition } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,8 +12,6 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [number, setNumber] = useState("10");
-  const [position, setPosition] = useState<PlayerPosition>("MID");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,15 +45,7 @@ export default function LoginPage() {
       const endpoint =
         mode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
-        mode === "login"
-          ? { email, password }
-          : {
-              name,
-              email,
-              password,
-              number: Number(number) || 10,
-              position,
-            };
+        mode === "login" ? { email, password } : { name, email, password };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -66,14 +55,14 @@ export default function LoginPage() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Authentication failed.");
+        setError(data.error || "Falha na autenticação.");
         return;
       }
 
       router.replace("/");
       router.refresh();
     } catch {
-      setError("Could not connect to the server.");
+      setError("Não foi possível conectar ao servidor.");
     } finally {
       setSubmitting(false);
     }
@@ -83,9 +72,10 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-base-200 p-4">
       <div className="w-full max-w-md space-y-4">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">Football Game Manager</h1>
+          <h1 className="text-2xl font-bold">KIFERRO — Gestão de Jogos</h1>
           <p className="mt-1 text-sm text-base-content/60">
-            Sign in to view the calendar, vote in match polls, and track stats.
+            Entre para ver o calendário, confirmar presença nos jogos e acompanhar
+            estatísticas.
           </p>
         </div>
 
@@ -93,10 +83,10 @@ export default function LoginPage() {
           <div className="alert alert-warning text-xs">
             <Database className="h-4 w-4 shrink-0" />
             <div>
-              <p className="font-semibold">Database not connected yet</p>
+              <p className="font-semibold">Banco de dados ainda não conectado</p>
               <p className="mt-0.5">
-                Add your free Neon <code>DATABASE_URL</code> and{" "}
-                <code>AUTH_SECRET</code> to <code>.env.local</code>, then run{" "}
+                Adicione sua <code>DATABASE_URL</code> do Neon e{" "}
+                <code>AUTH_SECRET</code> em <code>.env.local</code> e execute{" "}
                 <code>pnpm run db:push</code>.
               </p>
             </div>
@@ -118,7 +108,7 @@ export default function LoginPage() {
                 }`}
               >
                 <LogIn className="h-4 w-4" />
-                Sign In
+                Entrar
               </button>
               <button
                 type="button"
@@ -132,7 +122,7 @@ export default function LoginPage() {
                 }`}
               >
                 <UserPlus className="h-4 w-4" />
-                Create Account
+                Criar Conta
               </button>
             </div>
 
@@ -144,60 +134,24 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {mode === "register" && (
-                <>
-                  <label className="form-control w-full">
-                    <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                      Player Name
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Davi, Cleber, João, Pedro"
-                      className="input input-bordered input-sm w-full"
-                    />
-                  </label>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="form-control w-full">
-                      <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                        Jersey #
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={99}
-                        value={number}
-                        onChange={(e) => setNumber(e.target.value)}
-                        className="input input-bordered input-sm w-full font-mono"
-                      />
-                    </label>
-
-                    <label className="form-control w-full">
-                      <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                        Position
-                      </span>
-                      <select
-                        value={position}
-                        onChange={(e) =>
-                          setPosition(e.target.value as PlayerPosition)
-                        }
-                        className="select select-bordered select-sm w-full"
-                      >
-                        <option value="GK">GK</option>
-                        <option value="DEF">DEF</option>
-                        <option value="MID">MID</option>
-                        <option value="FWD">FWD</option>
-                      </select>
-                    </label>
-                  </div>
-                </>
+                <label className="form-control w-full">
+                  <span className="label-text mb-1 text-xs font-medium text-base-content/70">
+                    Nome / Apelido no Time
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Ex: Davi, Roti, Gimar, Teco..."
+                    className="input input-bordered input-sm w-full"
+                  />
+                </label>
               )}
 
               <label className="form-control w-full">
                 <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                  Email
+                  E-mail
                 </span>
                 <input
                   type="email"
@@ -205,14 +159,14 @@ export default function LoginPage() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="voce@exemplo.com"
                   className="input input-bordered input-sm w-full"
                 />
               </label>
 
               <label className="form-control w-full">
                 <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                  Password
+                  Senha
                 </span>
                 <input
                   type="password"
@@ -223,14 +177,15 @@ export default function LoginPage() {
                   }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder="Mínimo 6 caracteres"
                   className="input input-bordered input-sm w-full"
                 />
               </label>
 
               {mode === "register" && (
                 <p className="text-xs text-base-content/60">
-                  The first account created automatically becomes team Admin.
+                  A primeira conta criada torna-se Administrador automaticamente.
+                  Se seu nome já estiver no elenco, sua conta será vinculada.
                 </p>
               )}
 
@@ -240,10 +195,10 @@ export default function LoginPage() {
                 className="btn btn-primary btn-sm mt-2 w-full"
               >
                 {submitting
-                  ? "Please wait..."
+                  ? "Aguarde..."
                   : mode === "login"
-                  ? "Sign In"
-                  : "Create Account"}
+                  ? "Entrar"
+                  : "Criar Conta"}
               </button>
             </form>
           </div>

@@ -32,10 +32,10 @@ export function GameFormModal({
 }: GameFormModalProps) {
   const [opponent, setOpponent] = useState("");
   const [date, setDate] = useState(defaultDate || getTodayYMD());
-  const [time, setTime] = useState("20:00");
-  const [location, setLocation] = useState("Arena Central - Pitch 1");
+  const [time, setTime] = useState("15:00");
+  const [location, setLocation] = useState("Campo Sede");
   const [isHome, setIsHome] = useState(true);
-  const [competition, setCompetition] = useState("Thursday League");
+  const [competition, setCompetition] = useState("Amistoso de Sábado");
   const [pollOpensDaysBefore, setPollOpensDaysBefore] = useState(
     String(defaultPollOpensDaysBefore)
   );
@@ -46,7 +46,7 @@ export function GameFormModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!opponent.trim() || !date || !location.trim()) {
-      setError("Please fill in opponent, date, and location.");
+      setError("Preencha adversário, data e local.");
       return;
     }
     setSubmitting(true);
@@ -58,25 +58,25 @@ export function GameFormModal({
         time,
         location: location.trim(),
         isHome,
-        competition: competition.trim() || "Friendly",
+        competition: competition.trim() || "Amistoso",
         pollOpensDaysBefore: Math.max(0, Number(pollOpensDaysBefore) || 0),
         pollOverride: openPollNow ? "open" : "auto",
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not schedule game.");
+      setError(err instanceof Error ? err.message : "Erro ao agendar jogo.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <dialog className="modal modal-open">
-      <div className="modal-box w-full max-w-lg p-0">
+    <dialog className="modal modal-bottom sm:modal-middle modal-open">
+      <div className="modal-box max-h-[92vh] w-full max-w-lg overflow-y-auto p-0">
         <div className="flex items-center justify-between border-b border-base-300 px-5 py-4">
           <div className="flex items-center gap-2">
             <CalendarPlus className="h-5 w-5" />
-            <h2 className="text-base font-bold">Schedule New Match</h2>
+            <h2 className="text-base font-bold">Agendar Novo Jogo</h2>
           </div>
           <button
             type="button"
@@ -96,14 +96,14 @@ export function GameFormModal({
 
           <label className="form-control w-full">
             <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-              Opponent Team *
+              Time Adversário *
             </span>
             <input
               type="text"
               required
               value={opponent}
               onChange={(e) => setOpponent(e.target.value)}
-              placeholder="e.g. Real Bairro FC"
+              placeholder="Ex: Veteranos FC"
               className="input input-bordered input-sm w-full"
             />
           </label>
@@ -111,7 +111,7 @@ export function GameFormModal({
           <div className="grid grid-cols-2 gap-3">
             <label className="form-control w-full">
               <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                Match Date *
+                Data do Jogo *
               </span>
               <input
                 type="date"
@@ -123,7 +123,7 @@ export function GameFormModal({
             </label>
             <label className="form-control w-full">
               <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                Kickoff Time *
+                Horário *
               </span>
               <input
                 type="time"
@@ -137,14 +137,14 @@ export function GameFormModal({
 
           <label className="form-control w-full">
             <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-              Location / Pitch *
+              Local / Campo *
             </span>
             <input
               type="text"
               required
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="Arena Central - Pitch 2"
+              placeholder="Campo Sede"
               className="input input-bordered input-sm w-full"
             />
           </label>
@@ -152,43 +152,39 @@ export function GameFormModal({
           <div className="grid grid-cols-2 gap-3">
             <label className="form-control w-full">
               <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                Competition
+                Competição / Tipo
               </span>
               <input
                 type="text"
                 value={competition}
                 onChange={(e) => setCompetition(e.target.value)}
-                placeholder="Friendly / League"
+                placeholder="Amistoso / Campeonato"
                 className="input input-bordered input-sm w-full"
               />
             </label>
 
             <div className="form-control w-full">
               <span className="label-text mb-1 text-xs font-medium text-base-content/70">
-                Venue
+                Mando
               </span>
               <div className="join grid grid-cols-2">
                 <button
                   type="button"
                   onClick={() => setIsHome(true)}
                   className={`btn btn-sm join-item ${
-                    isHome
-                      ? "btn-neutral"
-                      : "btn-ghost border border-base-300"
+                    isHome ? "btn-neutral" : "btn-ghost border border-base-300"
                   }`}
                 >
-                  Home
+                  Casa
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsHome(false)}
                   className={`btn btn-sm join-item ${
-                    !isHome
-                      ? "btn-neutral"
-                      : "btn-ghost border border-base-300"
+                    !isHome ? "btn-neutral" : "btn-ghost border border-base-300"
                   }`}
                 >
-                  Away
+                  Fora
                 </button>
               </div>
             </div>
@@ -197,7 +193,7 @@ export function GameFormModal({
           <div className="space-y-2.5 rounded-box border border-base-300 bg-base-200/50 p-3.5">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-medium">
-                Auto-open attendance poll (days before match)
+                Abrir enquete automaticamente (dias antes do jogo)
               </span>
               <input
                 type="number"
@@ -216,7 +212,7 @@ export function GameFormModal({
                 onChange={(e) => setOpenPollNow(e.target.checked)}
                 className="checkbox checkbox-xs"
               />
-              Open attendance poll immediately (ignore countdown)
+              Abrir enquete imediatamente (ignorar contagem regressiva)
             </label>
           </div>
 
@@ -226,14 +222,14 @@ export function GameFormModal({
               onClick={onClose}
               className="btn btn-ghost btn-sm"
             >
-              Cancel
+              Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="btn btn-primary btn-sm"
             >
-              {submitting ? "Scheduling..." : "Schedule Match"}
+              {submitting ? "Agendando..." : "Agendar Jogo"}
             </button>
           </div>
         </form>
@@ -241,7 +237,7 @@ export function GameFormModal({
 
       <form method="dialog" className="modal-backdrop">
         <button type="button" onClick={onClose}>
-          close
+          fechar
         </button>
       </form>
     </dialog>

@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Football Game Manager",
+  title: "KIFERRO — Gestão de Jogos e Presença",
   description:
-    "Manage your football team calendar, matchday attendance polls, results, goals, assists, and squad stats.",
+    "Calendário de jogos, enquetes de presença, resultados, gols, assistências, comissão técnica e estatísticas por temporada.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="corporate" className="h-full antialiased">
+    <html lang="pt-BR" data-theme="corporate" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-base-200 text-base-content">
         {children}
       </body>

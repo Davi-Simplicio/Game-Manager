@@ -19,7 +19,7 @@ export interface PollState {
 
 export function getGameDateTime(game: Pick<Game, "date" | "time">): Date {
   const [year, month, day] = game.date.split("-").map(Number);
-  const [hours, minutes] = (game.time || "20:00").split(":").map(Number);
+  const [hours, minutes] = (game.time || "15:00").split(":").map(Number);
   return new Date(year, month - 1, day, hours, minutes, 0, 0);
 }
 
@@ -41,7 +41,7 @@ export function getPollState(
       opensAt,
       kickoffAt,
       daysUntilOpen: 0,
-      label: game.status === "completed" ? "Match completed" : "Match cancelled",
+      label: game.status === "completed" ? "Jogo encerrado" : "Jogo cancelado",
     };
   }
 
@@ -52,7 +52,7 @@ export function getPollState(
       opensAt,
       kickoffAt,
       daysUntilOpen: 0,
-      label: "Poll open (manual)",
+      label: "Enquete aberta (manual)",
     };
   }
 
@@ -63,7 +63,7 @@ export function getPollState(
       opensAt,
       kickoffAt,
       daysUntilOpen: 0,
-      label: "Poll closed by admin",
+      label: "Enquete fechada pelo admin",
     };
   }
 
@@ -74,7 +74,7 @@ export function getPollState(
       opensAt,
       kickoffAt,
       daysUntilOpen: 0,
-      label: "Poll closed (kickoff passed)",
+      label: "Enquete encerrada",
     };
   }
 
@@ -85,7 +85,7 @@ export function getPollState(
       opensAt,
       kickoffAt,
       daysUntilOpen: 0,
-      label: "Poll open",
+      label: "Enquete aberta",
     };
   }
 
@@ -97,16 +97,16 @@ export function getPollState(
     daysUntilOpen,
     label:
       daysUntilOpen === 1
-        ? "Poll opens tomorrow"
-        : `Poll opens in ${daysUntilOpen} days`,
+        ? "Enquete abre amanhã"
+        : `Enquete abre em ${daysUntilOpen} dias`,
   };
 }
 
 export function getMatchOutcome(
   game: Pick<Game, "status" | "result">
-): "W" | "D" | "L" | null {
+): "V" | "E" | "D" | null {
   if (game.status !== "completed" || !game.result) return null;
-  if (game.result.teamScore > game.result.opponentScore) return "W";
-  if (game.result.teamScore < game.result.opponentScore) return "L";
-  return "D";
+  if (game.result.teamScore > game.result.opponentScore) return "V";
+  if (game.result.teamScore < game.result.opponentScore) return "D";
+  return "E";
 }

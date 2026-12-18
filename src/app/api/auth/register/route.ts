@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     // Ensure default team_settings row exists
     await db
       .insert(teamSettings)
-      .values({ id: 1, teamName: "FC Pelada United", defaultPollOpensDaysBefore: 5 })
+      .values({ id: 1, teamName: "KIFERRO", defaultPollOpensDaysBefore: 5 })
       .onConflictDoNothing();
 
     // Check if email already taken
@@ -84,8 +84,6 @@ export async function POST(request: Request) {
         .set({
           email,
           passwordHash,
-          number: Number.isFinite(number) && number > 0 ? number : unclaimed.number,
-          position,
           isAdmin: unclaimed.isAdmin || shouldBeAdmin,
         })
         .where(eq(players.id, unclaimed.id))
